@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Day Master - Customer Management</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+<style>
+    body { background-color: #f8f9fa; }
+    #customersTableContainer { max-height: 500px; overflow-y: auto; margin-top: 20px; }
+</style>
+ <link rel="manifest" href="/static/manifest.json">
+    <meta name="theme-color" content="#000000">
+
+    <script>
+        if ("serviceWorker" in navigator) {
+            navigator.serviceWorker.register("/static/service-worker.js")
+                .then(() => console.log("Service Worker Registered"))
+                .catch(err => console.log("SW Error:", err));
+        }
+    </script>
+</head>
+<body>
+
+<!-- Navbar -->
+<nav class="navbar navbar-expand-lg navbar-dark bg-dark">
+  <div class="container-fluid">
+    <a class="navbar-brand" href="/">
+        🧭 Day Master
+    </a>
+        <div class="collapse navbar-collapse">
+            <ul class="navbar-nav ms-auto">
+                <li class="nav-item"><a class="nav-link" href="/tasks">Tasks</a></li>
+                <li class="nav-item"><a class="nav-link active" href="/customers">Customers</a></li>
+                <li class="nav-item"><a class="nav-link" href="/finance">Finance</a></li>
+                <li class="nav-item"><a class="nav-link" href="/calendar">Calendar</a></li>
+                <a href="/logout" class="btn btn-outline-danger btn-sm px-3 rounded-pill fw-semibold shadow-sm">
+    Logout
+</a>
+
+            </ul>
+        </div>
+    </div>
+</nav>
+
+<div class="container my-5">
+    <h2 class="mb-4 text-center">👥 Customer Management</h2>
+
+    <!-- Add Customer Button -->
+    <div class="text-end mb-3">
+        <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#customerModal">Add Customer</button>
+    </div>
+
+    <!-- Customers Table -->
+    <div id="customersTableContainer">
+        <table class="table table-striped table-hover shadow-sm bg-white rounded">
+            <thead class="table-dark">
+                <tr>
+                    <th>Name</th>
+                    <th>Contact</th>
+                    <th>Notes</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody id="customers-body">
+                <!-- Customers will be added dynamically -->
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Customer Modal -->
+<div class="modal fade" id="customerModal" tabindex="-1" aria-labelledby="customerModalLabel" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="customerModalLabel">Add Customer</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <form id="customerForm">
+          <div class="mb-3">
+            <label for="customerName" class="form-label">Name</label>
+            <input type="text" class="form-control" id="customerName" required>
+          </div>
+          <div class="mb-3">
+            <label for="customerContact" class="form-label">Contact</label>
+            <input type="text" class="form-control" id="customerContact">
+          </div>
+          <div class="mb-3">
+            <label for="customerNotes" class="form-label">Notes</label>
+            <textarea class="form-control" id="customerNotes"></textarea>
+          </div>
+          <button type="submit" class="btn btn-success">Save Customer</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+let customers = [];
+
+// Fetch customers from backend API
+async function fetchCustomers() {
+    try {
+        const res = await fetch('/api/customers');
+        customers = await res.json();
+        renderCustomers();
+    } catch (err) {
+        console.error('Error fetching customers:', err);
+    }
+}
+
+function renderCustomers() {
+    const tbody = document.getElementById('customers-body');
+    tbody.innerHTML = '';
+    customers.forEach((c) => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+            <td>${c.name}</td>
+            <td>${c.contact || ''}</td>
+            <td>${c.notes || ''}</td>
+            <td>
+                <button class="btn btn-sm btn-warning" onclick="editCustomer(${c.id})">Edit</button>
+                <button class="btn btn-sm btn-danger" onclick="deleteCustomer(${c.id})">Delete</button>
+            </td>
+        `;
+        tbody.appendChild(tr);
+    });
+}
+
+async function addCustomer(customer) {
+    try {
+        const res = await fetch('/api/customers', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(customer)
+        });
+        const data = await res.json();
+        customers.push(data.customer);
+        renderCustomers();
+    } catch(err) {
+        console.error('Error adding customer:', err);
+    }
+}
+
+async function editCustomer(id) {
+    const c = customers.find(c => c.id === id);
+    if(!c) return;
+
+    const name = prompt('Customer Name:', c.name);
+    if (!name) return;
+    const contact = prompt('Contact:', c.contact);
+    const notes = prompt('Notes:', c.notes);
+
+    const updatedCustomer = { name, contact, notes };
+    try {
+        const res = await fetch(`/api/customers/${id}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(updatedCustomer)
+        });
+        const data = await res.json();
+        const index = customers.findIndex(c => c.id === id);
+        customers[index] = data.customer;
+        renderCustomers();
+    } catch(err) {
+        console.error('Error editing customer:', err);
+    }
+}
+
+async function deleteCustomer(id) {
+    if(!confirm('Delete this customer?')) return;
+    try {
+        await fetch(`/api/customers/${id}`, { method: 'DELETE' });
+        customers = customers.filter(c => c.id !== id);
+        renderCustomers();
+    } catch(err) {
+        console.error('Error deleting customer:', err);
+    }
+}
+
+// Handle Add Customer form submission
+document.getElementById('customerForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const customer = {
+        name: document.getElementById('customerName').value,
+        contact: document.getElementById('customerContact').value,
+        notes: document.getElementById('customerNotes').value
+    };
+    await addCustomer(customer);
+    document.getElementById('customerForm').reset();
+    const modalEl = document.getElementById('customerModal');
+    const modal = bootstrap.Modal.getInstance(modalEl);
+    modal.hide();
+});
+
+fetchCustomers();
+</script>
+</body>
+</html>

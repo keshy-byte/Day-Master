@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Day Master - Tasks</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+<style>
+    body { background-color: #f8f9fa; }
+    #taskListContainer {
+        max-height: 400px;
+        overflow-y: auto;
+        margin-top: 20px;
+    }
+</style>
+ <link rel="manifest" href="/static/manifest.json">
+    <meta name="theme-color" content="#000000">
+
+    <script>
+        if ("serviceWorker" in navigator) {
+            navigator.serviceWorker.register("/static/service-worker.js")
+                .then(() => console.log("Service Worker Registered"))
+                .catch(err => console.log("SW Error:", err));
+        }
+    </script>
+</head>
+<body>
+
+<!-- Navbar -->
+<nav class="navbar navbar-expand-lg navbar-dark bg-dark">
+    <div class="container-fluid">
+        <a class="navbar-brand" href="/">🧭 Day Master</a>
+        <div class="collapse navbar-collapse">
+            <ul class="navbar-nav ms-auto">
+                <li class="nav-item"><a class="nav-link active" href="/tasks">Tasks</a></li>
+                <li class="nav-item"><a class="nav-link" href="/customers">customers</a></li>
+                <li class="nav-item"><a class="nav-link" href="/finance">Finance</a></li>
+                <li class="nav-item"><a class="nav-link" href="/calendar">Calendar</a></li>
+                <a href="/logout" class="btn btn-outline-danger btn-sm px-3 rounded-pill fw-semibold shadow-sm"></a>
+            </ul>
+        </div>
+    </div>
+</nav>
+
+<div class="container my-5">
+    <h2 class="mb-4 text-center">📝 Your Tasks</h2>
+
+    <!-- Add Task -->
+    <div class="row g-2 mb-3">
+        <div class="col-md-3">
+            <input type="text" id="newTaskInput" class="form-control" placeholder="Enter task">
+        </div>
+        <div class="col-md-2">
+            <input type="date" id="taskDateInput" class="form-control">
+        </div>
+        <div class="col-md-2">
+            <input type="time" id="taskTimeInput" class="form-control">
+        </div>
+        <div class="col-md-3">
+            <select id="taskPriorityInput" class="form-select">
+                <option value="High">High Priority</option>
+                <option value="Medium" selected>Medium Priority</option>
+                <option value="Low">Low Priority</option>
+            </select>
+        </div>
+        <div class="col-md-2 text-end">
+            <button class="btn btn-primary" id="addTaskBtn">Add Task</button>
+        </div>
+    </div>
+
+    <!-- Task List -->
+    <div id="taskListContainer">
+        <ul class="list-group" id="taskList"></ul>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+
+<script>
+let tasks = [];
+
+// Fetch tasks from backend API
+async function fetchTasks() {
+    try {
+        const res = await fetch('/api/tasks');
+        tasks = await res.json();
+        renderTasks();
+    } catch (err) {
+        console.error('Error fetching tasks:', err);
+    }
+}
+
+function renderTasks() {
+    const taskList = document.getElementById('taskList');
+    taskList.innerHTML = '';
+
+    // Sort tasks by date & time
+    tasks.sort((a, b) => new Date(`${a.date}T${a.time}`) - new Date(`${b.date}T${b.time}`));
+
+    tasks.forEach((task) => {
+        const li = document.createElement('li');
+        li.className = 'list-group-item d-flex justify-content-between align-items-center';
+        li.innerHTML = `
+            <div>
+                <input type="checkbox" ${task.completed ? 'checked' : ''} onchange="toggleTask(${task.id})">
+                <span style="margin-left:10px;${task.completed ? 'text-decoration: line-through;' : ''}">
+                    ${task.title} (${task.date} ${task.time}, ${task.priority})
+                </span>
+            </div>
+            <div>
+                <button class="btn btn-sm btn-warning me-2" onclick="editTask(${task.id})">Edit</button>
+                <button class="btn btn-sm btn-danger" onclick="deleteTask(${task.id})">Delete</button>
+            </div>
+        `;
+        taskList.appendChild(li);
+    });
+}
+
+async function addTask() {
+    const title = document.getElementById('newTaskInput').value.trim();
+    const date = document.getElementById('taskDateInput').value;
+    const time = document.getElementById('taskTimeInput').value;
+    const priority = document.getElementById('taskPriorityInput').value;
+
+    if(title && date && time) {
+        const newTask = { title, date, time, priority, completed: false };
+        const res = await fetch('/api/tasks', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(newTask)
+        });
+        const data = await res.json();
+        tasks.push(data.task);
+        document.getElementById('newTaskInput').value = '';
+        document.getElementById('taskDateInput').value = '';
+        document.getElementById('taskTimeInput').value = '';
+        renderTasks();
+    } else {
+        alert('Please enter task title, date, and time!');
+    }
+}
+
+async function editTask(id) {
+    const task = tasks.find(t => t.id === id);
+    if(!task) return;
+
+    const newTitle = prompt('Edit Task:', task.title);
+    const newDate = prompt('Edit Date (YYYY-MM-DD):', task.date);
+    const newTime = prompt('Edit Time (HH:MM):', task.time);
+    const newPriority = prompt('Edit Priority (High/Medium/Low):', task.priority);
+
+    if(newTitle && newDate && newTime && newPriority) {
+        const updatedTask = { ...task, title: newTitle, date: newDate, time: newTime, priority: newPriority };
+        const res = await fetch(`/api/tasks/${id}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(updatedTask)
+        });
+        const data = await res.json();
+        const index = tasks.findIndex(t => t.id === id);
+        tasks[index] = data.task;
+        renderTasks();
+    }
+}
+
+async function deleteTask(id){
+    if(confirm('Delete this task?')){
+        await fetch(`/api/tasks/${id}`, { method: 'DELETE' });
+        tasks = tasks.filter(t => t.id !== id);
+        renderTasks();
+    }
+}
+
+async function toggleTask(id){
+    const task = tasks.find(t => t.id === id);
+    if(!task) return;
+    task.completed = !task.completed;
+
+    await fetch(`/api/tasks/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ completed: task.completed })
+    });
+    renderTasks();
+}
+
+// Reminders: alerts when task is within 10 minutes
+setInterval(() => {
+    const now = new Date();
+    tasks.forEach(task => {
+        if(!task.completed){
+            const taskTime = new Date(`${task.date}T${task.time}`);
+            const diff = (taskTime - now) / 60000; // difference in minutes
+            if(diff > 0 && diff <= 10){
+                alert(`Reminder: "${task.title}" starts at ${task.date} ${task.time}`);
+            }
+        }
+    });
+}, 60000); // check every 60 seconds
+
+document.getElementById('addTaskBtn').addEventListener('click', addTask);
+fetchTasks();
+</script>
+
+</body>
+</html>
