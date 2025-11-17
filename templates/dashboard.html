@@ -1,51 +1,89 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Day Master - Dashboard</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
-     <link rel="manifest" href="/static/manifest.json">
-    <meta name="theme-color" content="#000000">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Day Master - Dashboard</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+<link rel="manifest" href="/static/manifest.json">
+<meta name="theme-color" content="#000000">
 
-    <script>
-        if ("serviceWorker" in navigator) {
-            navigator.serviceWorker.register("/static/service-worker.js")
-                .then(() => console.log("Service Worker Registered"))
-                .catch(err => console.log("SW Error:", err));
-        }
-    </script>
+<style>
+/* BODY & GENERAL */
+body {
+    background-color: #11c9d6;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+}
+
+/* NAVBAR */
+.navbar {
+    box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+}
+
+/* CARDS */
+.card {
+    border-radius: 12px !important;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.08) !important;
+    transition: transform 0.2s;
+}
+
+.card:hover {
+    transform: translateY(-5px);
+}
+
+.card h5 {
+    font-weight: 600;
+}
+
+/* CONTAINER HEADINGS */
+.container h2 {
+    color: #1a1a1a;
+}
+
+/* UPCOMING TASKS LIST */
+#upcomingTasks {
+    list-style-type: none;
+    padding-left: 0;
+}
+
+#upcomingTasks li {
+    background: #ffffff;
+    margin-bottom: 10px;
+    padding: 12px 15px;
+    border-radius: 8px;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.05);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+</style>
+
 </head>
-<body class="bg-light">
+<body>
 
-<!-- Navbar -->
+<!-- NAVBAR -->
 <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
-    <div class="container-fluid">
-
-        <a class="navbar-brand" href="/">
-            <img src="logo.png" alt="Logo" width="30" height="30" class="d-inline-block align-text-top">
-            Day Master
-        </a>
-
-        <div class="collapse navbar-collapse">
-            <ul class="navbar-nav ms-auto">
-                <li class="nav-item"><a class="nav-link active" href="/">Dashboard</a></li>
-                <li class="nav-item"><a class="nav-link" href="/tasks">Tasks</a></li>
-                <li class="nav-item"><a class="nav-link" href="/customers">Customers</a></li>
-                <li class="nav-item"><a class="nav-link" href="/finance">Finance</a></li>
-                <li class="nav-item"><a class="nav-link" href="/calendar">Calendar</a></li>
-
-                <!-- Logout button -->
-                <<a href="/logout" class="btn btn-outline-danger btn-sm px-3 rounded-pill fw-semibold shadow-sm">
-    Logout
-</a>
-
-            </ul>
-        </div>
+  <div class="container-fluid">
+    <a class="navbar-brand" href="/">
+      <img src="C:\Day Master\images\logo dm.png" alt="Logo" width="30" height="30" class="d-inline-block align-text-top">
+      Day Master
+    </a>
+    <div class="collapse navbar-collapse">
+      <ul class="navbar-nav ms-auto">
+        <li class="nav-item"><a class="nav-link active" href="/">Dashboard</a></li>
+        <li class="nav-item"><a class="nav-link" href="/tasks">Tasks</a></li>
+        <li class="nav-item"><a class="nav-link" href="/customers">Customers</a></li>
+        <li class="nav-item"><a class="nav-link" href="/finance">Finance</a></li>
+        <li class="nav-item"><a class="nav-link" href="/calendar">Calendar</a></li>
+        <li class="nav-item ms-3">
+            <a href="/logout" class="btn btn-outline-danger btn-sm px-3 rounded-pill fw-semibold shadow-sm">Logout</a>
+        </li>
+      </ul>
     </div>
+  </div>
 </nav>
 
-
+<!-- CONTENT -->
 <div class="container my-5">
     <h2 class="mb-4 text-center">Welcome back, 👋</h2>
 
@@ -62,9 +100,9 @@
         <div class="col-md-4">
             <div class="card shadow-sm border-0">
                 <div class="card-body text-center">
-                    <h5 class="card-title">customers</h5>
+                    <h5 class="card-title">Customers</h5>
                     <p class="card-text">Keep track of your scheduled meetings.</p>
-                    <a href="/meetings" class="btn btn-success">Go to Meetings</a>
+                    <a href="/customers" class="btn btn-success">Go to Customers</a>
                 </div>
             </div>
         </div>
@@ -79,102 +117,69 @@
         </div>
     </div>
 
-    <!-- Upcoming Tasks & Events -->
-    <div class="mt-5">
-        <h4>Upcoming Items (Next 2 Days)</h4>
-        <ul class="list-group" id="upcomingList"></ul>
-        <button class="btn btn-sm btn-outline-danger mt-2" onclick="clearPastItems()">Clear Past Items</button>
+    <!-- UPCOMING TASKS -->
+    <div class="card p-3 mt-5 shadow-sm border-0">
+        <h4>📌 Tasks Due Soon (Next 2 Days)</h4>
+        <ul id="upcomingTasks" class="list-group mt-3"></ul>
     </div>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+<!-- DASHBOARD SCRIPT -->
 <script>
-    let upcomingTasks = [];
-    let upcomingEvents = [];
+async function renderUpcomingTasksFromAPI() {
+    const list = document.getElementById("upcomingTasks");
+    if (!list) return;
+    list.innerHTML = "";
 
-    async function fetchUpcoming() {
-        try {
-            const res = await fetch('/api/upcoming');
-            const data = await res.json();
-            upcomingTasks = data.tasks;
-            upcomingEvents = data.events;
-            renderUpcoming();
-        } catch (err) {
-            console.error('Error fetching upcoming items:', err);
+    let tasks = [];
+    try {
+        const res = await fetch('/api/tasks');
+        if (!res.ok) throw new Error('Failed to fetch tasks');
+        tasks = await res.json();
+    } catch (err) {
+        console.error('Could not load tasks:', err);
+        list.innerHTML = `<li class="list-group-item text-danger">Unable to load tasks.</li>`;
+        return;
+    }
+
+    const now = new Date();
+    const twoDaysLater = new Date();
+    twoDaysLater.setDate(now.getDate() + 2);
+
+    tasks.sort((a,b) => new Date(`${a.date}T${a.time || '00:00'}`) - new Date(`${b.date}T${b.time || '00:00'}`));
+
+    let any = false;
+    tasks.forEach(task => {
+        if(!task.date || task.completed) return;
+        const taskDate = new Date(`${task.date}T${task.time || '00:00'}`);
+        if(taskDate >= now && taskDate <= twoDaysLater){
+            any = true;
+            const li = document.createElement("li");
+            li.className = "list-group-item d-flex justify-content-between align-items-center";
+            li.innerHTML = `
+                <div>
+                    <strong>${task.title}</strong>
+                    <div class="text-muted small">Due: ${task.date}${task.time ? ' ' + task.time : ''}</div>
+                </div>
+                <div>
+                    <span class="badge ${task.priority==='High'?'bg-danger':task.priority==='Low'?'bg-success':'bg-warning text-dark'}">
+                        ${task.priority || 'Medium'}
+                    </span>
+                </div>
+            `;
+            list.appendChild(li);
         }
+    });
+
+    if(!any){
+        list.innerHTML = `<li class="list-group-item text-muted">No tasks due in the next 2 days 🎉</li>`;
     }
+}
 
-    function renderUpcoming() {
-        const list = document.getElementById('upcomingList');
-        list.innerHTML = '';
-
-        const now = new Date();
-
-        upcomingTasks.forEach((t, index) => {
-            const taskDate = new Date(`${t.date}T${t.time || '00:00'}`);
-            if(taskDate >= now) {
-                const li = document.createElement('li');
-                li.className = 'list-group-item d-flex justify-content-between align-items-center';
-                li.innerHTML = `
-                    Task: ${t.title} (${taskDate.toLocaleString()}, ${t.priority})
-                    <button class="btn btn-sm btn-danger" onclick="markDone('task', ${t.id})">Done</button>
-                `;
-                list.appendChild(li);
-            }
-        });
-
-        upcomingEvents.forEach((e, index) => {
-            const evDate = new Date(e.start);
-            if(evDate >= now) {
-                const li = document.createElement('li');
-                li.className = 'list-group-item d-flex justify-content-between align-items-center';
-                li.innerHTML = `
-                    Event: ${e.title} (${evDate.toLocaleString()})
-                    <button class="btn btn-sm btn-danger" onclick="markDone('event', ${e.id})">Done</button>
-                `;
-                list.appendChild(li);
-            }
-        });
-    }
-
-    function markDone(type, id) {
-        if(type === 'task') {
-            upcomingTasks = upcomingTasks.filter(t => t.id !== id);
-        } else {
-            upcomingEvents = upcomingEvents.filter(e => e.id !== id);
-        }
-        renderUpcoming();
-    }
-
-    function clearPastItems() {
-        const now = new Date();
-        upcomingTasks = upcomingTasks.filter(t => new Date(`${t.date}T${t.time || '00:00'}`) >= now);
-        upcomingEvents = upcomingEvents.filter(e => new Date(e.start) >= now);
-        renderUpcoming();
-    }
-
-    // Fetch and render on load
-    fetchUpcoming();
-
-    // Optional: alert reminders
-    setInterval(() => {
-        const now = new Date();
-        upcomingTasks.forEach(t => {
-            const taskDate = new Date(`${t.date}T${t.time || '00:00'}`);
-            const diff = (taskDate - now) / 1000;
-            if(diff > 0 && diff <= 60) {
-                alert(`Reminder: Task "${t.title}" is due at ${taskDate.toLocaleTimeString()}`);
-            }
-        });
-        upcomingEvents.forEach(e => {
-            const evDate = new Date(e.start);
-            const diff = (evDate - now) / 1000;
-            if(diff > 0 && diff <= 60) {
-                alert(`Reminder: Event "${e.title}" is starting at ${evDate.toLocaleTimeString()}`);
-            }
-        });
-    }, 10000); // every 10 seconds
+document.addEventListener("DOMContentLoaded", renderUpcomingTasksFromAPI);
+window.addEventListener('focus', renderUpcomingTasksFromAPI);
 </script>
 
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
 </body>
 </html>

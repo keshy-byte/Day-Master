@@ -6,7 +6,41 @@
 <title>Day Master - Tasks</title>
 <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
 <style>
-    body { background-color: #f8f9fa; }
+body {
+    background-color: #eef2f7; /* soft gray-blue background */
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+}
+
+#taskListContainer {
+    max-height: 450px;
+    overflow-y: auto;
+    margin-top: 20px;
+}
+
+.list-group-item {
+    border-radius: 10px;
+    margin-bottom: 10px;
+    padding: 12px 16px;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.06);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background-color: #ffffff;
+}
+
+.list-group-item input[type="checkbox"] {
+    transform: scale(1.2);
+}
+
+.btn-primary, .btn-warning, .btn-danger {
+    border-radius: 8px;
+    padding: 5px 12px;
+    font-weight: 500;
+}
+</style>
+
+<style>
+    body { background-color: #11c9d6;;}
     #taskListContainer {
         max-height: 400px;
         overflow-y: auto;
@@ -36,8 +70,9 @@
                 <li class="nav-item"><a class="nav-link" href="/customers">customers</a></li>
                 <li class="nav-item"><a class="nav-link" href="/finance">Finance</a></li>
                 <li class="nav-item"><a class="nav-link" href="/calendar">Calendar</a></li>
-                <a href="/logout" class="btn btn-outline-danger btn-sm px-3 rounded-pill fw-semibold shadow-sm"></a>
-            </ul>
+                <a href="/logout" class="btn btn-outline-danger btn-sm px-3 rounded-pill fw-semibold shadow-sm">
+                        Logout
+                    </a>            </ul>
         </div>
     </div>
 </nav>
@@ -200,6 +235,38 @@ setInterval(() => {
 
 document.getElementById('addTaskBtn').addEventListener('click', addTask);
 fetchTasks();
+// Function to automatically delete overdue tasks
+async function deleteOverdueTasks() {
+    const now = new Date();
+
+    // Iterate over a copy to avoid issues while deleting
+    const tasksCopy = [...tasks];
+
+    for (const task of tasksCopy) {
+        const taskDateTime = new Date(`${task.date}T${task.time}`);
+        if (taskDateTime < now) {
+            try {
+                await fetch(`/api/tasks/${task.id}`, { method: 'DELETE' });
+                tasks = tasks.filter(t => t.id !== task.id);
+                console.log(`Deleted overdue task: ${task.title}`);
+            } catch (err) {
+                console.error(`Failed to delete task ${task.id}:`, err);
+            }
+        }
+    }
+    renderTasks();
+}
+
+// Run on page load
+window.addEventListener('DOMContentLoaded', () => {
+    fetchTasks().then(() => {
+        deleteOverdueTasks(); // Remove overdue tasks immediately
+    });
+});
+
+// Optional: check every hour
+setInterval(deleteOverdueTasks, 60 * 60 * 1000); // 1 hour
+
 </script>
 
 </body>
